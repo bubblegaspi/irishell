@@ -997,7 +997,11 @@ impl App {
     }
 
     fn ensuciar_tarjetas(&mut self) {
-        self.ventanas.iter_mut().filter(|v| matches!(v.papel, Papel::Tarjeta(_))).for_each(|v| v.sucia = true);
+        // Se cambian después de pintar: sin decir que ya toca, el bucle se dormiría hasta que las despertase otra cosa, y
+        // en pausa eso es cuando la que se cierra ya ha acabado.
+        for v in self.ventanas.iter_mut().filter(|v| matches!(v.papel, Papel::Tarjeta(_))) {
+            (v.sucia, v.espera) = (true, Some(0.0));
+        }
     }
 
     /// Lo que ocupa la barra, que a pantalla completa no se ve.
