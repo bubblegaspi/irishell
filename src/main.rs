@@ -26,6 +26,7 @@ mod hypr;
 mod iconos;
 mod lanzador;
 mod lista;
+mod mandos;
 mod marcas;
 mod miniaturas;
 mod musica;

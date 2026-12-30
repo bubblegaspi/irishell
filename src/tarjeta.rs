@@ -89,11 +89,7 @@ impl Puesta {
     /// `[x, y, ancho, alto]` en un monitor de ese ancho.
     pub fn sitio(&self, monitor: f32, margen: f32) -> [i32; 4] {
         let [ancho, alto] = self.mide;
-        // La de la música va en la esquina, a la altura del borde de la barra; las demás, bajo su chip.
-        let x = match self.cosa {
-            Cosa::Musica => margen - FUERA,
-            _ => (self.centro - ancho / 2.0).min(monitor - margen - ancho).max(margen),
-        };
+        let x = (self.centro - ancho / 2.0).min(monitor - margen - ancho).max(margen);
         [x, self.bajo, ancho, alto].map(|n| n.round() as i32)
     }
 

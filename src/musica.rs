@@ -3,6 +3,7 @@
 
 use crate::animar::{Curva, Paso};
 use crate::color::{con_alfa, entre, legible, mezcla};
+use crate::mandos::Mandos;
 use crate::reloj::ms;
 use crate::tarjeta::Pinta;
 use crate::zona::{Peso, Zona, caja, cubrir, letra};
@@ -48,6 +49,7 @@ impl Cambia {
 
 #[derive(Default)]
 pub struct Musica {
+    mandos: Mandos,
     titulo: Cambia,
     artista: Cambia,
     /// La carátula de ahora, la que tapa, y desde cuándo.
@@ -126,7 +128,7 @@ impl Musica {
         self.caratula(p, &zc, hueco, arte);
 
         let colores = (acento, acento_encima, en_acento);
-        let mandos_desde = mandos(p, pos2(r.right() - 8.0, hueco.center().y), &parte, colores, suena);
+        let mandos_desde = self.mandos.pintar(p, pos2(r.right() - 8.0, hueco.center().y), &parte, colores, suena);
 
         let entra = parte(110.0, 380.0);
         let zt = z.opaca(entra).movida(vec2(0.0, (1.0 - entra) * 12.0));
@@ -263,69 +265,6 @@ impl Musica {
         zn.cifras(lado(r.left() + MARGEN), Align::Min, &duracion(va as f64 * largo), l);
         zn.cifras(lado(r.right() - MARGEN - 40.0), Align::Max, &duracion(largo), l);
     }
-}
-
-/// Al azar, anterior, pausa, siguiente y repetir, acabando en `fin`. Devuelve dónde empiezan.
-fn mandos(
-    p: &mut Pinta,
-    fin: egui::Pos2,
-    parte: &dyn Fn(f32, f32) -> f32,
-    (acento, acento_encima, en_acento): (Color32, Color32, Color32),
-    suena: bool,
-) -> f32 {
-    struct Mando {
-        dibujo: char,
-        que: &'static str,
-        espera: f32,
-        puede: bool,
-        puesto: bool,
-    }
-    let c = p.c;
-    let (z, t, m) = (c.z, c.t, c.d.de("media"));
-    let uno = |dibujo, que, espera, puede, puesto| Mando { dibujo, que, espera, puede, puesto };
-    let mut v = vec![
-        uno('\u{f04ae}', "previous", 370.0, m["previous"] == true, false),
-        uno(if suena { '\u{f03e4}' } else { '\u{f040a}' }, "play", 410.0, m["toggle"] == true, false),
-        uno('\u{f04ad}', "next", 450.0, m["next"] == true, false),
-    ];
-    if let Some(si) = m["shuffle"].as_bool() {
-        v.insert(0, uno('\u{f049f}', "shuffle", 330.0, true, si));
-    }
-    if let Some(como) = m["loop"].as_str() {
-        let g = if como == "track" { '\u{f0458}' } else { '\u{f0456}' };
-        v.push(uno(g, "loop", 490.0, true, como != "none"));
-    }
-    let lado = |m: &Mando| if m.que == "play" { 44.0 } else { 30.0 };
-    let desde = fin.x - (v.iter().map(lado).sum::<f32>() + 2.0 * (v.len() - 1) as f32);
-    let mut x = desde;
-    for m in v {
-        let (lado, grande) = (lado(&m), m.que == "play");
-        let b = Rect::from_center_size(pos2(x + lado / 2.0, fin.y), vec2(lado, lado));
-        x += lado + 2.0;
-        let sobre = m.puede && p.sobre(b);
-        let quiere = if m.puede && p.apretado(b) { 0.9 } else { 1.0 + 0.06 * sobre as u8 as f32 };
-        let e = p.an.hacia((m.que, "crece"), quiere, 0.13, Curva::Rebote);
-        let quieto = !p.an.sigue;
-        let caliente = p.an.si((m.que, "sobre"), sobre, 0.1);
-        let entra = parte(m.espera, 340.0);
-        let zm = z.opaca(entra * if m.puede { 1.0 } else { 0.3 }).movida(vec2(0.0, (1.0 - entra) * 12.0));
-        let fondo = if grande {
-            entre(acento, acento_encima, caliente)
-        } else {
-            entre(Color32::TRANSPARENT, t.encima(), caliente)
-        };
-        zm.escalada(b.center(), e).circulo(b.center(), lado / 2.0, fondo);
-        let puesto = p.an.si((m.que, "puesto"), m.puesto, 0.1);
-        let color = if grande { en_acento } else { entre(t.texto, acento, puesto) };
-        // El triángulo de seguir parece torcido si se centra por su caja.
-        let corre = if m.dibujo == '\u{f040a}' { 1.0 } else { 0.0 };
-        let centro = b.center() + vec2(corre, 0.0);
-        zm.icono_escalado(centro, m.dibujo, if grande { 24.0 } else { 17.0 }, color, e, quieto);
-        if m.puede && p.pulsado(b) {
-            p.decir(json!({"do": m.que}));
-        }
-    }
-    desde
 }
 
 #[cfg(test)]

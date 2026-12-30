@@ -298,7 +298,7 @@ Lo que se enseña sale de aquí (`irishell status` lo dice en `bar.data`):
 Con el ratón sobre la música, los trabajos o Claude sale su tarjeta. Las dos primeras se manejan, y siguen abiertas mientras
 el ratón esté en el chip o en ellas.
 
-- **Música**: en la esquina de arriba a la izquierda. La carátula, la canción y los mandos que admita el reproductor en una
+- **Música**: la carátula, la canción y los mandos que admita el reproductor en una
   fila, y debajo lo que suena en una onda. El color de la onda llega hasta donde va la canción; se pulsa o se arrastra para ir
   a otro sitio.
 - **Trabajos**: cada uno con lo que lleva y sus botones (parar, pausar, cancelar, abrir la carpeta o la terminal).
@@ -329,7 +329,7 @@ barras van de una medida a la siguiente en cada cuadro.
 | `bandeja.rs` | el panel de la bandeja, con los menús |
 | `barra.rs`, `chips.rs`, `espacios.rs`, `reloj.rs` | la barra: dónde va cada cosa y qué hace cada clic, los chips, los espacios y la hora |
 | `globo.rs`, `miniaturas.rs` | lo que sale con el ratón encima, y las ventanas en pequeño |
-| `tarjeta.rs`, `musica.rs`, `plan.rs` | las tarjetas de la música, los trabajos y Claude, y las cuentas de sus límites |
+| `tarjeta.rs`, `musica.rs`, `mandos.rs`, `plan.rs` | las tarjetas de la música, los trabajos y Claude, y las cuentas de sus límites |
 | `temas.rs` | pasar al tema siguiente o al anterior |
 | `saber.rs`, `trabajos.rs`, `novedades.rs`, `reproductor.rs` | lo que enseñan los chips: `watchles` y los archivos, los trabajos en marcha, las actualizaciones y la música |
 | `escritorio.rs`, `entradas.rs` | los monitores, espacios y ventanas de Hyprland, y las apps instaladas (`.desktop`) |
