@@ -222,6 +222,27 @@ impl Campana {
         _ = std::fs::write(estado(), format!("{}{}", self.callada as u8, self.a_mano as u8));
     }
 
+    /// Si está puesto, y de qué minuto del día a cuál.
+    pub fn horario(&self) -> (bool, i64, i64) {
+        let h = self.horario;
+        if h == Horario::default() { (false, 23 * 60, 7 * 60) } else { (h.puesto, h.de, h.a) }
+    }
+
+    /// Lo escribe donde lo comparte con Quickshell.
+    pub fn poner_horario(&mut self, puesto: bool, de: i64, a: i64) {
+        let donde = casa().join(".config/osd-dnd.json");
+        let mut v = leer(&donde);
+        if !v.is_object() {
+            if donde.exists() {
+                return; // no se entiende: mejor no pisarlo
+            }
+            v = json!({});
+        }
+        (v["enabled"], v["start"], v["end"]) = (puesto.into(), de.into(), a.into());
+        escribir(&donde, &format!("{v:#}\n"));
+        self.releer_horario();
+    }
+
     pub fn releer_horario(&mut self) {
         let v = leer(&casa().join(".config/osd-dnd.json"));
         let m = |k: &str, si_no| v[k].as_i64().unwrap_or(si_no);

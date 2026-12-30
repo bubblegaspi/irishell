@@ -19,7 +19,7 @@ Los mensajes van en inglés, en imperativo y en una línea. Si cambia una orden 
 - Los nombres de capa (`osd`, `bar-pop`…) son los de Quickshell: de ellos dependen el desenfoque y el cristal de
   `hyprland.lua`. El menú de energía tiene los suyos (`irishell-telon` y
   `irishell-energia`), con una regla que los hace aparecer con `fade`: el desenfoque de detrás solo lo gradúa Hyprland.
-  El portapapeles, igual: `irishell-portapapeles`.
+  El portapapeles, igual: `irishell-portapapeles`, y los ajustes: `irishell-ajustes`.
 - D-Bus no se toca en las pruebas de la sesión de verdad: en el Hyprland aparte, con otro `HOME` y otro `dbus-daemon`, que
   si no se mezclan con las notificaciones y el historial del usuario. `pruebas/bandeja.py` es un programa de mentira para la
   bandeja, y `pruebas/musica.py`, un reproductor.

@@ -17,6 +17,8 @@ pub enum Orden {
     Lanzador(Option<bool>),
     /// Como `Energia`.
     Portapapeles(Option<bool>),
+    /// Como `Energia`; con sección, abre por ella.
+    Ajustes(Option<bool>, Option<&'static str>),
     /// El menú de capturas, que es `irishot`: en ese modo, o `close`.
     Captura(Option<&'static str>),
     /// Uno suelto, en JSON.
@@ -51,6 +53,13 @@ impl Orden {
             ["clipboard"] => Self::Portapapeles(None),
             ["clipboard", "open"] => Self::Portapapeles(Some(true)),
             ["clipboard", "close"] => Self::Portapapeles(Some(false)),
+            ["settings"] => Self::Ajustes(None, None),
+            ["settings", "open"] => Self::Ajustes(Some(true), None),
+            ["settings", "close"] => Self::Ajustes(Some(false), None),
+            ["settings", que] => {
+                const VALEN: [&str; 5] = ["bar", "osd", "notifications", "dock", "themes"];
+                Self::Ajustes(Some(true), Some(VALEN.into_iter().find(|v| *v == que)?))
+            }
             ["capture"] => Self::Captura(None),
             ["capture", que] => {
                 const VALEN: [&str; 7] = ["shot", "video", "text", "qr", "lens", "color", "close"];

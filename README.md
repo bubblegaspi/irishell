@@ -2,10 +2,10 @@
 
 # irishell
 
-La shell del escritorio para Hyprland, en Rust + egui: barra, notificaciones, avisos, lanzador, portapapeles y menú de
-energía.
+La shell del escritorio para Hyprland, en Rust + egui: barra, notificaciones, avisos, lanzador, portapapeles, menú de
+energía y ajustes.
 
-*A desktop shell for Hyprland: bar, notifications, popups, launcher, clipboard history and power menu. The interface is
+*A desktop shell for Hyprland: bar, notifications, popups, launcher, clipboard history, power menu and settings. The interface is
 in Spanish.*
 
 </div>
@@ -26,11 +26,12 @@ pone una barra en cada uno.
 | Lanzador | apps, ventanas, archivos, cuentas, emojis y temporizadores |
 | Portapapeles | el historial de `cliphist`, con lo fijado |
 | Menú de energía | bloquear, cerrar sesión, suspender, reiniciar y apagar |
+| Ajustes | la barra, los avisos, las notificaciones, los atajos y los temas, sobre una miniatura del monitor |
 | Capturas | las hace [irishot](https://github.com/bubblegaspi/irishot), que irishell solo llama |
 
 ## Lo que todavía no hace
 
-Calendario, mezclador de volumen, ajustes propios ni barra lateral. Los ajustes se escriben a mano (abajo).
+Calendario, mezclador de volumen ni barra lateral.
 
 ## Instalar
 
@@ -44,6 +45,8 @@ Y en `hyprland.lua`, para que arranque con la sesión y con sus teclas y su dese
     hl.bind("SUPER + R", hl.dsp.exec_cmd("$HOME/.local/bin/irishell launcher"))
     hl.bind("SUPER + V", hl.dsp.exec_cmd("$HOME/.local/bin/irishell clipboard"))
     hl.bind("SUPER + Escape", hl.dsp.exec_cmd("$HOME/.local/bin/irishell power"))
+    hl.bind("SUPER + I", hl.dsp.exec_cmd("$HOME/.local/bin/irishell settings"))
+    hl.layer_rule({ match = { namespace = "irishell-ajustes" }, blur = true, ignore_alpha = 0.3, animation = "fade" })
     hl.layer_rule({ match = { namespace = "irishell-portapapeles" }, blur = true, ignore_alpha = 0.3, animation = "fade" })
     hl.layer_rule({ match = { namespace = "irishell-telon" }, blur = true, ignore_alpha = 0.1, animation = "fade" })
     hl.layer_rule({ match = { namespace = "irishell-energia" }, animation = "fade" })
@@ -76,7 +79,8 @@ opcional y solo falta lo suyo si no está:
 
 ## Ajustes
 
-Todo es opcional y va en `~/.config/osd-settings.json`; vale al momento.
+Todo es opcional y va en `~/.config/osd-settings.json`; vale al momento. Casi todo se cambia desde la [ventana de
+ajustes](#ventana-de-ajustes), y también se puede escribir a mano.
 
 ```json
 {
@@ -101,6 +105,7 @@ lanzador. Los colores salen de `~/.cache/osd-theme/colors.json` si existe.
     irishell power [open|close]    el menú de energía; sin decir nada más, lo abre o lo cierra
     irishell launcher [open|close]  el lanzador, igual
     irishell clipboard [open|close]  el portapapeles, igual
+    irishell settings [open|close]   los ajustes, igual; con bar, osd, notifications, dock o themes, por esa sección
     irishell capture [modo|close]  las capturas, que las hace irishot; sin decir nada más, abre o cierra su menú
     irishell notifications [open|close]
     irishell tray [open|close]     los paneles de la campana y de la bandeja del sistema, que bajan de su chip
@@ -111,6 +116,23 @@ lanzador. Los colores salen de `~/.cache/osd-theme/colors.json` si existe.
     irishell quit                  cerrarla
 
 Con `--dry`, las acciones del menú de energía, del lanzador y del portapapeles se apuntan pero no se hacen.
+
+### Ventana de ajustes
+
+En el centro del monitor. Arriba, las secciones (Barra, Avisos, Notificaciones, Atajos y Temas); debajo, una miniatura del
+monitor en la que se pulsa la parte que se quiere cambiar, y a la derecha lo de esa parte. Todo se guarda y se ve al
+momento.
+
+- **Barra**: los elementos se arrastran entre izquierda, centro, derecha y «Ocultos», cada monitor con su reparto («Los
+  demás» es el de los que no tienen uno propio); la forma, los detalles y los escritorios de cada monitor.
+- **Avisos**: dónde salen (se pulsa un sitio o se arrastra el aviso), su tamaño y qué pasa a pantalla completa, en general
+  y de cada uno por separado, con un botón para probarlo.
+- **Notificaciones**: no molestar y sus horas, pantalla completa, agrupado y lo silenciado.
+- **Atajos**: ordenar, quitar y añadir apps a la barra.
+- **Temas**: pasar de tema y qué programas los ponen. Con Quickshell en marcha, un botón abre los suyos.
+
+Se escribe para buscar un ajuste; Tab o ← → cambian de sección y Esc o un clic fuera la cierran. En un monitor pequeño se
+encoge entera. La capa es `irishell-ajustes`.
 
 ### Menú de energía
 
@@ -322,6 +344,7 @@ barras van de una medida a la siguiente en cada cuadro.
 | `energia.rs` | el menú de energía |
 | `lanzador/` | el lanzador: qué sale, cómo se busca, lo que se ha usado y cómo se pinta |
 | `portapapeles/` | el portapapeles: el historial y lo fijado, lo que se hace con cada cosa y cómo se pinta |
+| `ajustes/` | la ventana de ajustes: lo que se lee y se escribe, y el dibujo |
 | `aviso.rs`, `carta.rs`, `estilos.rs`, `rueda.rs` | los avisos: qué dicen y su cola, la tarjeta que se mueve y el aspecto de cada uno |
 | `nota.rs`, `notas.rs` | las notificaciones: qué dice cada una, y las tarjetas |
 | `bus.rs` | D-Bus: las notificaciones que mandan las apps y los iconos de la bandeja |

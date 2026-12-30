@@ -1,5 +1,6 @@
 //! El cliente de Wayland. Cada pieza dice qué ventanas quiere tener y aquí se abren, se cierran y se pintan.
 
+use crate::ajustes::{self, Ajustes};
 use crate::animar::{Curva, Paso};
 use crate::apps::{App as Conocida, LOGO_DE_CLAUDE};
 use crate::aviso::{self, Aviso, Sitio};
@@ -93,6 +94,7 @@ enum Papel {
     Energia,
     Lanzador,
     Portapapeles,
+    Ajustes,
     Aviso,
     Notas,
     Barra,
@@ -245,6 +247,7 @@ struct App {
     encontrados: Sender<lanzador::Respuesta>,
     cuentas: Sender<(String, Option<String>)>,
     portapapeles: Portapapeles,
+    ajustes: Ajustes,
     /// Las imágenes copiadas que se ven.
     copiadas: Fotos,
     /// Para lo que lee del historial en otro hilo.
@@ -355,6 +358,7 @@ pub fn correr(turno: Turno, en_seco: bool) -> Result<(), String> {
         encontrados,
         cuentas,
         portapapeles: Portapapeles::default(),
+        ajustes: Ajustes::default(),
         copiadas: Fotos::nuevas(Clase::Tira, copiadas),
         historial,
         carta: Carta::default(),
@@ -429,6 +433,9 @@ pub fn correr(turno: Turno, en_seco: bool) -> Result<(), String> {
             if app.portapapeles.abierto() {
                 app.portapapeles.pegar(&s);
                 app.ensuciar(Papel::Portapapeles);
+            } else if app.ajustes.abierto() {
+                app.ajustes.pegar(&s);
+                app.ensuciar(Papel::Ajustes);
             } else if app.lanzador.abierto() {
                 app.lanzador.pegar(&s);
                 app.ensuciar(Papel::Lanzador);
@@ -462,6 +469,7 @@ pub fn correr(turno: Turno, en_seco: bool) -> Result<(), String> {
         if let ChannelEvent::Msg(r) = r {
             let ahora = app.ahora();
             app.sellos.llega(&app.egui, r, ahora);
+            app.ensuciar(Papel::Ajustes);
             app.ensuciar(Papel::Lanzador);
             app.ensuciar(Papel::Portapapeles);
         }
@@ -1313,6 +1321,7 @@ impl App {
         self.cerrar_panel();
         self.energia.cerrar();
         self.lanzador.cerrar();
+        self.ajustes.cerrar();
         let e = &self.barra.datos.escritorio;
         let delante = e.enfocada();
         let terminal = e.ventanas.iter().any(|v| v.direccion == delante && lanzador::es_terminal(&v.clase));
@@ -1361,6 +1370,64 @@ impl App {
         }
     }
 
+    fn abrir_ajustes(&mut self) {
+        let Some(monitor) = self.enfocado() else { return };
+        if self.barra.datos.entradas.vieja() {
+            self.barra.datos.entradas.releer();
+        }
+        self.cerrar_panel();
+        self.energia.cerrar();
+        self.lanzador.cerrar();
+        self.portapapeles.cerrar();
+        let ahora = self.ahora();
+        self.ajustes.abrir(monitor, ahora);
+        self.ensuciar(Papel::Ajustes);
+    }
+
+    /// Lo que se ha tocado en los ajustes.
+    fn atender_ajustes(&mut self) {
+        for f in std::mem::take(&mut self.ajustes.iconos) {
+            self.sellos.pedir(&f, false);
+        }
+        for h in self.ajustes.haz() {
+            match h {
+                ajustes::Haz::Poner(ruta, v) => self.cambiar_ajustes(&ruta, v),
+                ajustes::Haz::Probar(f) => _ = self.avisar(&ajustes::muestra(&f).to_string(), None),
+                ajustes::Haz::Tema(paso) => _ = self.ordenar(Orden::Tema(paso)),
+                ajustes::Haz::Sonar(clave) => self.callar(&clave, "", false),
+                ajustes::Haz::NoMolestar => self.no_molestar(),
+                ajustes::Haz::Horario(puesto, de, a) => {
+                    self.campana.poner_horario(puesto, de, a);
+                    self.poner_campana();
+                }
+                ajustes::Haz::Quickshell => {
+                    if !self.en_seco {
+                        self.lanzar(
+                            Command::new("qs").args(["ipc", "call", "settings", "open", ""]).stderr(Stdio::null()),
+                        );
+                    }
+                }
+            }
+            self.ensuciar(Papel::Ajustes);
+        }
+    }
+
+    /// Cambia algo de `osd-settings.json` sin tocar lo demás, y vale ya, sin esperar a que se vea escrito.
+    fn cambiar_ajustes(&mut self, ruta: &[String], v: Option<Value>) {
+        let donde = tema::carpetas()[1].join("osd-settings.json");
+        // Si no se entiende lo que hay, no se toca.
+        let todos = match std::fs::read_to_string(&donde) {
+            Ok(s) => serde_json::from_str::<Value>(&s).ok().filter(Value::is_object),
+            Err(e) => (e.kind() == std::io::ErrorKind::NotFound).then(|| json!({})),
+        };
+        let Some(mut todos) = todos else { return eprintln!("irishell: {} no se entiende", donde.display()) };
+        ajustes::cambiar(&mut todos, ruta, v);
+        campana::escribir(&donde, &format!("{todos:#}\n"));
+        self.tema.ajustes = todos;
+        self.barra.datos.ajustes = self.tema.ajustes.clone();
+        self.ventanas.iter_mut().for_each(|v| v.sucia = true);
+    }
+
     fn abrir_lanzador(&mut self) {
         let Some(monitor) = self.enfocado() else { return };
         if self.barra.datos.entradas.vieja() {
@@ -1369,6 +1436,7 @@ impl App {
         self.cerrar_panel();
         self.energia.cerrar();
         self.portapapeles.cerrar();
+        self.ajustes.cerrar();
         let ahora = self.ahora();
         let fijadas: Vec<String> = self.barra.datos.accesos().into_iter().map(|a| a.0).collect();
         let con = lanzador::Con {
@@ -1454,16 +1522,8 @@ impl App {
                 accesos.push((id.to_owned(), e.nombre.clone(), vec![clase.to_lowercase()]));
             }
         }
-        let donde = crate::saber::casa().join(".config/osd-settings.json");
-        // Si no se entiende lo que hay, no se toca.
-        let ajustes = match std::fs::read_to_string(&donde) {
-            Ok(s) => serde_json::from_str::<Value>(&s).ok().filter(Value::is_object),
-            Err(e) => (e.kind() == std::io::ErrorKind::NotFound).then(|| json!({})),
-        };
-        let Some(mut ajustes) = ajustes else { return };
         let v: Vec<Value> = accesos.iter().map(|a| json!({"id": a.0, "name": a.1, "classes": a.2})).collect();
-        ajustes["bar"]["dock"] = v.into();
-        campana::escribir(&donde, &format!("{ajustes:#}\n"));
+        self.cambiar_ajustes(&["bar".to_owned(), "dock".to_owned()], Some(v.into()));
     }
 
     /// El portapapeles, que lo lee otro programa.
@@ -1553,6 +1613,7 @@ impl App {
                 if quiere.unwrap_or(!self.energia.abierta()) {
                     let Some(monitor) = self.enfocado() else { return "no hay ningún monitor\n".into() };
                     self.lanzador.cerrar();
+                    self.ajustes.cerrar();
                     self.portapapeles.cerrar();
                     self.energia.abrir(monitor, ahora);
                 } else {
@@ -1568,6 +1629,19 @@ impl App {
                 } else {
                     self.lanzador.cerrar();
                 }
+            }
+            Orden::Ajustes(quiere, seccion) => {
+                if quiere.unwrap_or(!self.ajustes.abierto()) {
+                    if !self.ajustes.abierto() {
+                        self.abrir_ajustes();
+                    }
+                    if let Some(s) = seccion {
+                        self.ajustes.ir(s);
+                    }
+                } else {
+                    self.ajustes.cerrar();
+                }
+                self.ensuciar(Papel::Ajustes);
             }
             Orden::Portapapeles(quiere) => {
                 if quiere.unwrap_or(!self.portapapeles.abierto()) {
@@ -1621,7 +1695,7 @@ impl App {
                     "waiting": self.carta.cola.cuantos(), "monitor": self.carta.monitor
                 });
                 let v = serde_json::json!({
-                    "power": self.energia.estado(), "launcher": self.lanzador.estado(), "clipboard": self.portapapeles.estado(), "osd": osd, "notifications": self.notas.estado(),
+                    "power": self.energia.estado(), "launcher": self.lanzador.estado(), "clipboard": self.portapapeles.estado(), "settings": self.ajustes.estado(), "osd": osd, "notifications": self.notas.estado(),
                     "bell": self.campana.estado(), "tray": self.bandeja.estado(), "owner": self.manda,
                     "panel": self.panel().map(|p| [p.cual.nombre(), &p.monitor]), "bar": self.barra.estado(), "cards": self.tarjetas.estado(), "windows": abiertas, "frames": cuadros, "time": ahora, "last": self.ultima, "dry": self.en_seco
                 });
@@ -1746,6 +1820,16 @@ impl App {
                 liso: false,
             });
         }
+        if let Some(monitor) = &self.ajustes.monitor {
+            v.push(Deseo {
+                papel: Papel::Ajustes,
+                monitor: monitor.clone(),
+                espacio: "irishell-ajustes",
+                hueco: Hueco::Entero,
+                atiende: if self.ajustes.abierto() { Atiende::Todo } else { Atiende::Nada },
+                liso: false,
+            });
+        }
         if let Some(monitor) = &self.carta.monitor {
             let pulsable = self.carta.pulsable.map(|r| Rect::from_min_max(r.min.floor(), r.max.ceil()));
             let [ancho, alto] = [carta::ANCHO, carta::ALTO];
@@ -1808,6 +1892,9 @@ impl App {
         if self.portapapeles.monitor.as_ref().is_some_and(|m| self.salida(m).is_none()) {
             self.portapapeles.soltar();
         }
+        if self.ajustes.monitor.as_ref().is_some_and(|m| self.salida(m).is_none()) {
+            self.ajustes.soltar();
+        }
         // Al cerrarse no se queda con nada de lo copiado.
         if self.portapapeles.monitor.is_none() {
             self.copiadas.vaciar();
@@ -1862,6 +1949,7 @@ impl App {
         self.atender_panel();
         self.atender_lanzador();
         self.atender_portapapeles();
+        self.atender_ajustes();
         self.atender_barra(ahora);
         self.repartir(); // lo que se haya abierto o cerrado al pulsar
         if abierta && !self.energia.abierta() {
@@ -2057,6 +2145,7 @@ impl App {
             Papel::Telon | Papel::Energia => energia.fundido(ahora),
             Papel::Lanzador => self.lanzador.fundido(ahora),
             Papel::Portapapeles => self.portapapeles.fundido(ahora),
+            Papel::Ajustes => self.ajustes.fundido(ahora),
             _ => 1.0,
         };
         let con_color = self.tema.ajustes["media"]["coverColors"] != false;
@@ -2124,6 +2213,34 @@ impl App {
                         let p = self.portapapeles.pintar(&z, &entrada, &con, ahora);
                         (espera, encima) = (p.espera, p.encima);
                     }
+                    Papel::Ajustes => {
+                        let d = &barra.datos;
+                        let monitores: Vec<String> =
+                            self.salidas.outputs().filter_map(|o| self.salidas.info(&o)?.name).collect();
+                        let reparto = |m: &str| ["left", "center", "right"].map(|z| d.zona(m, z));
+                        let callados = self.tema.ajustes["notifications"]["muted"].as_array().into_iter().flatten();
+                        let muda = callados
+                            .filter_map(|m| {
+                                let clave = m["key"].as_str()?;
+                                Some((clave.to_owned(), m["name"].as_str().unwrap_or(clave).to_owned()))
+                            })
+                            .collect();
+                        let con = ajustes::Con {
+                            t: &tinta,
+                            ajustes: &self.tema.ajustes,
+                            monitores: &monitores,
+                            escritorio: &d.escritorio,
+                            entradas: &d.entradas,
+                            iconos: &self.sellos,
+                            reparto: &reparto,
+                            muda,
+                            callada: campana.callada(),
+                            horario: campana.horario(),
+                            quickshell: self.informa.is_some(),
+                        };
+                        let p = self.ajustes.pintar(&z, &entrada, &con, ahora);
+                        (espera, encima) = (p.espera, p.encima);
+                    }
                     Papel::Energia => (espera, encima) = energia.pintar(&z, &tinta, &entrada, ahora),
                     Papel::Notas => {
                         let p = notas.pintar(&z, &tinta, &entrada, &self.caras, margen, ahora);
@@ -2181,7 +2298,8 @@ impl App {
         // Al cerrarse, el primer cuadro aún se ve entero: hay que pedir el siguiente igual, o no lo hay hasta que
         // parpadee el cursor, y para entonces ya ha acabado.
         let yendose = (papel == Papel::Lanzador && !self.lanzador.abierto())
-            || (papel == Papel::Portapapeles && !self.portapapeles.abierto());
+            || (papel == Papel::Portapapeles && !self.portapapeles.abierto())
+            || (papel == Papel::Ajustes && !self.ajustes.abierto());
         if self.tema.sigue(ahora) || fundido < 1.0 || yendose {
             espera = Some(ahora);
         }

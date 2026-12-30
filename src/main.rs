@@ -1,5 +1,6 @@
 //! La shell del escritorio. Sin nada detrás se queda en marcha; con una orden, se la dice a la que ya lo está.
 
+mod ajustes;
 mod animar;
 mod apps;
 mod aviso;
@@ -56,6 +57,7 @@ irishell notifications [open|close]
 irishell tray [open|close]     los paneles de la campana y de la bandeja del sistema
 irishell launcher [open|close]  el lanzador
 irishell clipboard [open|close]  el portapapeles
+irishell settings [open|close|sección]  los ajustes; sección: bar, osd, notifications, dock o themes
 irishell capture [modo|close]  las capturas, con irishot: shot, video, text, qr, lens o color
 irishell theme next|prev       pone el tema siguiente o el anterior
 irishell osd '<json>'           enseña un aviso

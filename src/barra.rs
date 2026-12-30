@@ -155,7 +155,7 @@ impl Datos {
         self.ajustes["media"]["barWave"] != false
     }
 
-    fn zona(&self, monitor: &str, cual: &str) -> Vec<String> {
+    pub fn zona(&self, monitor: &str, cual: &str) -> Vec<String> {
         let reparto = &self.ajustes["bar"]["layout"];
         let suyo = [&reparto[monitor], &reparto["default"]].into_iter().find(|r| r.is_object());
         if let Some(r) = suyo {
