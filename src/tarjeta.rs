@@ -89,7 +89,11 @@ impl Puesta {
     /// `[x, y, ancho, alto]` en un monitor de ese ancho.
     pub fn sitio(&self, monitor: f32, margen: f32) -> [i32; 4] {
         let [ancho, alto] = self.mide;
-        let x = (self.centro - ancho / 2.0).min(monitor - margen - ancho).max(margen);
+        // La de la música va en la esquina, a la altura del borde de la barra; las demás, bajo su chip.
+        let x = match self.cosa {
+            Cosa::Musica => margen - FUERA,
+            _ => (self.centro - ancho / 2.0).min(monitor - margen - ancho).max(margen),
+        };
         [x, self.bajo, ancho, alto].map(|n| n.round() as i32)
     }
 
@@ -630,7 +634,7 @@ mod pruebas {
         let d = datos();
         assert_eq!(medir(Cosa::Trabajos, &d), [368.0, 140.0]);
         assert_eq!(medir(Cosa::Claude, &d), [312.0, 50.0 + 28.0 + 6.0]);
-        assert!(medir(Cosa::Musica, &Datos::default())[1] > 200.0);
+        assert_eq!(medir(Cosa::Musica, &Datos::default()), [508.0, 160.0]);
     }
 
     #[test]

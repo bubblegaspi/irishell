@@ -298,8 +298,9 @@ Lo que se enseña sale de aquí (`irishell status` lo dice en `bar.data`):
 Con el ratón sobre la música, los trabajos o Claude sale su tarjeta. Las dos primeras se manejan, y siguen abiertas mientras
 el ratón esté en el chip o en ellas.
 
-- **Música**: la carátula, la canción, lo que suena en una onda y los mandos que admita el reproductor. El color de la onda
-  llega hasta donde va la canción; se pulsa o se arrastra para ir a otro sitio.
+- **Música**: en la esquina de arriba a la izquierda. La carátula, la canción y los mandos que admita el reproductor en una
+  fila, y debajo lo que suena en una onda. El color de la onda llega hasta donde va la canción; se pulsa o se arrastra para ir
+  a otro sitio.
 - **Trabajos**: cada uno con lo que lleva y sus botones (parar, pausar, cancelar, abrir la carpeta o la terminal).
 - **Claude**: los límites de 5 horas y de la semana, con una marca de por dónde va el tiempo, cómo ha ido la semana, a dónde
   llega a este ritmo y las sesiones abiertas. La semana se dibuja con lo que alguien apunte en `~/.local/share/quickshell-claude-usage.log`.

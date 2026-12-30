@@ -1,16 +1,18 @@
-//! La tarjeta de la música: la carátula, la canción, lo que suena en una onda que también es la barra de avance, y los mandos.
+//! La tarjeta de la música: arriba la carátula, la canción y los mandos, y debajo lo que suena en una onda que también es la
+//! barra de avance.
 
 use crate::animar::{Curva, Paso};
 use crate::color::{con_alfa, entre, legible, mezcla};
-use crate::espectro::BARRAS;
 use crate::reloj::ms;
 use crate::tarjeta::Pinta;
 use crate::zona::{Peso, Zona, caja, cubrir, letra};
 use egui::{Align, Color32, Rect, pos2, vec2};
 use serde_json::json;
 
-pub const MIDE: [f32; 2] = [460.0, 290.0];
-const MARGEN: f32 = 22.0;
+pub const MIDE: [f32; 2] = [480.0, 138.0];
+const MARGEN: f32 = 14.0;
+/// Las barras de la onda.
+const BARRAS: usize = 72;
 /// Lo que se cree que la canción está donde se ha soltado, hasta que se diga dónde está de verdad.
 const SOLTADO: f64 = 0.8;
 /// Lo que tarda una carátula en tapar a la otra, y lo que se espera a la nueva antes de quitar la vieja.
@@ -115,35 +117,33 @@ impl Musica {
             z.velo(r.shrink(1.0), 25.0, |y| con_alfa(acento, tinte * (0.16 - 0.14 * (y / 0.75).min(1.0))));
         }
 
-        // La carátula, la canción y quién la toca.
+        // La carátula, los mandos a la derecha y, en lo que quede, la canción y quién la toca.
         let entra = parte(40.0, 380.0);
-        let hueco = caja(r.left() + MARGEN, r.top() + MARGEN, 64.0, 64.0);
+        let hueco = caja(r.left() + MARGEN, r.top() + MARGEN, 66.0, 66.0);
         let e = p.an.hacia("pausa", if suena { 1.0 } else { 0.94 }, 0.32, Curva::Llegar);
         let zc = z.opaca(entra).movida(vec2(0.0, (1.0 - entra) * 12.0)).escalada(hueco.center(), e);
-        zc.rect(hueco, 14.0, t.sutil());
+        zc.rect(hueco, 12.0, t.sutil());
         self.caratula(p, &zc, hueco, arte);
+
+        let colores = (acento, acento_encima, en_acento);
+        let mandos_desde = mandos(p, pos2(r.right() - 8.0, hueco.center().y), &parte, colores, suena);
 
         let entra = parte(110.0, 380.0);
         let zt = z.opaca(entra).movida(vec2(0.0, (1.0 - entra) * 12.0));
-        let (x, ancho) = (r.left() + MARGEN + 80.0, r.width() - 2.0 * MARGEN - 80.0);
+        let x = hueco.right() + MARGEN;
+        let ancho = mandos_desde - x - 8.0;
         let (titulo, se_ve, a) = self.titulo.en(s("title"), ahora);
         let (artista, se_ve_el, b) = self.artista.en(s("artist"), ahora);
         p.an.sigue |= a || b;
         // Uno largo se hace más pequeño antes de cortarse.
-        let l = letra(21.0, t.texto).de(Peso::Grueso);
-        let mide = (20.4 * (ancho - 4.0) / z.mide(&titulo, l).max(1.0)).floor().clamp(16.0, 21.0);
+        let l = letra(17.0, t.texto).de(Peso::Grueso);
+        let mide = (16.5 * (ancho - 4.0) / z.mide(&titulo, l).max(1.0)).floor().clamp(14.0, 17.0);
         let (alto, bajo) = ((mide * 1.21).ceil(), if artista.is_empty() { 0.0 } else { 20.0 });
-        let y = r.top() + MARGEN + 32.0 - (alto + bajo) / 2.0;
+        let y = hueco.center().y - (alto + bajo) / 2.0;
         zt.opaca(se_ve).texto(caja(x, y, ancho, alto), Align::Min, &titulo, letra(mide, t.texto).de(Peso::Grueso));
-        zt.opaca(se_ve_el).texto(caja(x, y + alto + 3.0, ancho, 17.0), Align::Min, &artista, letra(14.0, t.cuerpo()));
+        zt.opaca(se_ve_el).texto(caja(x, y + alto + 3.0, ancho, 17.0), Align::Min, &artista, letra(13.0, t.cuerpo()));
 
-        self.onda(p, r, &parte, (acento, en_acento), suena);
-        mandos(p, r, &parte, (acento, acento_encima, en_acento), suena);
-        let largo = m["len"].as_f64().unwrap_or(0.0);
-        if largo > 0.0 {
-            let en = caja(r.left(), r.bottom() - 53.0, r.width() - MARGEN, 16.0);
-            z.opaca(parte(530.0, 300.0)).cifras(en, Align::Max, &duracion(largo), letra(12.0, t.cuerpo()));
-        }
+        self.onda(p, r, &parte, acento, suena);
     }
 
     fn caratula(&mut self, p: &mut Pinta, z: &Zona, r: Rect, arte: &str) {
@@ -171,7 +171,7 @@ impl Musica {
         for (f, a) in [(vieja, 1.0), (foto, sale)] {
             if let Some(f) = f.filter(|_| a > 0.0) {
                 let [w, h] = f.nitida.resolution();
-                z.imagen(r, 14.0, f.nitida.id(), cubrir(w as f32 / h.max(1) as f32, 1.0), a);
+                z.imagen(r, 12.0, f.nitida.id(), cubrir(w as f32 / h.max(1) as f32, 1.0), a);
             }
         }
     }
@@ -212,17 +212,11 @@ impl Musica {
         ((n("pos") + pasado) / largo).clamp(0.0, 1.0) as f32
     }
 
-    fn onda(
-        &mut self,
-        p: &mut Pinta,
-        r: Rect,
-        parte: &dyn Fn(f32, f32) -> f32,
-        (acento, en_acento): (Color32, Color32),
-        suena: bool,
-    ) {
+    fn onda(&mut self, p: &mut Pinta, r: Rect, parte: &dyn Fn(f32, f32) -> f32, acento: Color32, suena: bool) {
         let c = p.c;
         let (z, t, ahora) = (c.z, c.t, c.ahora);
-        let franja = caja(r.left() + MARGEN, r.top() + 98.0, r.width() - 2.0 * MARGEN, 112.0);
+        // Entre lo que lleva y lo que dura.
+        let franja = caja(r.left() + 58.0, r.bottom() - 42.0, r.width() - 116.0, 30.0);
         let largo = c.d.de("media")["len"].as_f64().unwrap_or(0.0);
         let va = self.avance(p, franja, suena);
         // Tras un salto (otra canción, otro sitio), el color se desliza hasta donde toca.
@@ -245,45 +239,40 @@ impl Musica {
         let viva = p.an.hacia("suena", suena as u8 as f32, 0.32, Curva::Salir);
         let (fria, tibia) = (con_alfa(t.texto, 0.36), con_alfa(acento, 0.78));
         let caliente = mezcla(acento, Color32::WHITE, 0.22);
-        let (cada, medio) = (franja.width() / BARRAS as f32, franja.top() + 24.0 + 42.0);
+        let cada = franja.width() / BARRAS as f32;
         for i in 0..BARRAS {
             let x01 = (i as f32 + 0.5) / BARRAS as f32;
             let sonado = (cabeza * BARRAS as f32 - i as f32).clamp(0.0, 1.0);
             let color = fria.blend(entre(tibia, caliente, x01 * 1.4).gamma_multiply(sonado));
-            let crece = parte(180.0 + x01 * 420.0, 400.0) * (84.0 - 10.0 - 3.4);
-            let alto = 3.4 + c.espectro.en(i, BARRAS, ahora) * viva * crece;
-            let centro = pos2(franja.left() + (i as f32 + 0.5) * cada, medio);
+            let crece = parte(180.0 + x01 * 420.0, 400.0) * (franja.height() - 2.6);
+            let alto = 2.6 + c.espectro.en(i, BARRAS, ahora) * viva * crece;
+            let centro = pos2(franja.left() + (i as f32 + 0.5) * cada, franja.center().y);
             // Sin ajustar a píxeles enteros: si no, unas salen más gordas que otras.
-            let s = egui::epaint::RectShape::filled(Rect::from_center_size(centro, vec2(3.4, alto)), 1.7, color);
+            let s = egui::epaint::RectShape::filled(Rect::from_center_size(centro, vec2(2.6, alto)), 1.3, color);
             z.opaca(parte(140.0 + x01 * 360.0, 260.0)).poner(s.with_round_to_pixels(false));
         }
-        let puede = c.d.si("media", "seek") && largo > 0.0;
-        let sobre = puede && p.sobre(franja);
         if largo <= 0.0 {
             return;
         }
-        // El tiempo, montado en el borde del color.
-        let (l, dice) = (letra(11.0, en_acento).fuerte(), duracion(va as f64 * largo));
-        let ancho = z.mide_cifras(&dice, l) + 16.0;
-        let x = (franja.width() * cabeza - ancho / 2.0).clamp(0.0, franja.width() - ancho);
-        let b = caja(franja.left() + x, franja.top(), ancho, 19.0);
-        let quiere = if self.arrastra.is_some() { 1.16 } else { 1.0 + 0.06 * sobre as u8 as f32 };
-        let e = p.an.hacia("bocadillo", quiere, 0.15, Curva::Rebote);
-        let entra = parte(560.0, 300.0);
-        let zb = z.opaca(entra).movida(vec2(0.0, (1.0 - entra) * 6.0)).escalada(b.center_bottom(), e);
-        zb.rect(b, 9.5, acento);
-        zb.cifras(b, Align::Center, &dice, l);
+        if c.d.si("media", "seek") {
+            p.sobre(franja); // la mano
+        }
+        let l = letra(11.0, t.tenue);
+        let zn = z.opaca(parte(530.0, 300.0));
+        let lado = |x: f32| caja(x, franja.top(), 40.0, franja.height());
+        zn.cifras(lado(r.left() + MARGEN), Align::Min, &duracion(va as f64 * largo), l);
+        zn.cifras(lado(r.right() - MARGEN - 40.0), Align::Max, &duracion(largo), l);
     }
 }
 
-/// Al azar, anterior, pausa, siguiente y repetir.
+/// Al azar, anterior, pausa, siguiente y repetir, acabando en `fin`. Devuelve dónde empiezan.
 fn mandos(
     p: &mut Pinta,
-    r: Rect,
+    fin: egui::Pos2,
     parte: &dyn Fn(f32, f32) -> f32,
     (acento, acento_encima, en_acento): (Color32, Color32, Color32),
     suena: bool,
-) {
+) -> f32 {
     struct Mando {
         dibujo: char,
         que: &'static str,
@@ -306,12 +295,13 @@ fn mandos(
         let g = if como == "track" { '\u{f0458}' } else { '\u{f0456}' };
         v.push(uno(g, "loop", 490.0, true, como != "none"));
     }
-    let lado = |m: &Mando| if m.que == "play" { 52.0 } else { 38.0 };
-    let mut x = r.center().x - (v.iter().map(lado).sum::<f32>() + 12.0 * (v.len() - 1) as f32) / 2.0;
+    let lado = |m: &Mando| if m.que == "play" { 44.0 } else { 30.0 };
+    let desde = fin.x - (v.iter().map(lado).sum::<f32>() + 2.0 * (v.len() - 1) as f32);
+    let mut x = desde;
     for m in v {
         let (lado, grande) = (lado(&m), m.que == "play");
-        let b = Rect::from_center_size(pos2(x + lado / 2.0, r.bottom() - 44.0), vec2(lado, lado));
-        x += lado + 12.0;
+        let b = Rect::from_center_size(pos2(x + lado / 2.0, fin.y), vec2(lado, lado));
+        x += lado + 2.0;
         let sobre = m.puede && p.sobre(b);
         let quiere = if m.puede && p.apretado(b) { 0.9 } else { 1.0 + 0.06 * sobre as u8 as f32 };
         let e = p.an.hacia((m.que, "crece"), quiere, 0.13, Curva::Rebote);
@@ -330,11 +320,12 @@ fn mandos(
         // El triángulo de seguir parece torcido si se centra por su caja.
         let corre = if m.dibujo == '\u{f040a}' { 1.0 } else { 0.0 };
         let centro = b.center() + vec2(corre, 0.0);
-        zm.icono_escalado(centro, m.dibujo, if grande { 28.0 } else { 21.0 }, color, e, quieto);
+        zm.icono_escalado(centro, m.dibujo, if grande { 24.0 } else { 17.0 }, color, e, quieto);
         if m.puede && p.pulsado(b) {
             p.decir(json!({"do": m.que}));
         }
     }
+    desde
 }
 
 #[cfg(test)]
