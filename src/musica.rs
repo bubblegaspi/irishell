@@ -85,17 +85,12 @@ impl Musica {
         self.arrastra.is_some()
     }
 
-    /// `reloj`: los milisegundos que lleva abierta.
-    pub fn pintar(&mut self, p: &mut Pinta, r: Rect, reloj: f32) {
+    pub fn pintar(&mut self, p: &mut Pinta, r: Rect) {
         let c = p.c;
         let (z, t, d, ahora) = (c.z, c.t, c.d, c.ahora);
         let m = d.de("media");
         let s = |k: &str| m[k].as_str().unwrap_or("");
         let suena = m["playing"] == true && d.hay("media");
-        // Cada parte entra a su hora.
-        let parte = |espera: f32, dura: f32| 1.0 - (1.0 - ((reloj - espera) / dura).clamp(0.0, 1.0)).powi(4);
-        p.an.sigue |= reloj < 1000.0;
-
         let arte = s("art");
         // Mientras llega la carátula nueva se queda el color de la vieja.
         let espera = self.arte.is_some() && !arte.is_empty() && ahora < self.cambio + PACIENCIA;
@@ -120,18 +115,15 @@ impl Musica {
         }
 
         // La carátula, los mandos a la derecha y, en lo que quede, la canción y quién la toca.
-        let entra = parte(40.0, 380.0);
         let hueco = caja(r.left() + MARGEN, r.top() + MARGEN, 66.0, 66.0);
         let e = p.an.hacia("pausa", if suena { 1.0 } else { 0.94 }, 0.32, Curva::Llegar);
-        let zc = z.opaca(entra).movida(vec2(0.0, (1.0 - entra) * 12.0)).escalada(hueco.center(), e);
+        let zc = z.escalada(hueco.center(), e);
         zc.rect(hueco, 12.0, t.sutil());
         self.caratula(p, &zc, hueco, arte);
 
         let colores = (acento, acento_encima, en_acento);
-        let mandos_desde = self.mandos.pintar(p, pos2(r.right() - 8.0, hueco.center().y), &parte, colores, suena);
+        let mandos_desde = self.mandos.pintar(p, pos2(r.right() - 8.0, hueco.center().y), colores, suena);
 
-        let entra = parte(110.0, 380.0);
-        let zt = z.opaca(entra).movida(vec2(0.0, (1.0 - entra) * 12.0));
         let x = hueco.right() + MARGEN;
         let ancho = mandos_desde - x - 8.0;
         let (titulo, se_ve, a) = self.titulo.en(s("title"), ahora);
@@ -142,10 +134,10 @@ impl Musica {
         let mide = (16.5 * (ancho - 4.0) / z.mide(&titulo, l).max(1.0)).floor().clamp(14.0, 17.0);
         let (alto, bajo) = ((mide * 1.21).ceil(), if artista.is_empty() { 0.0 } else { 20.0 });
         let y = hueco.center().y - (alto + bajo) / 2.0;
-        zt.opaca(se_ve).texto(caja(x, y, ancho, alto), Align::Min, &titulo, letra(mide, t.texto).de(Peso::Grueso));
-        zt.opaca(se_ve_el).texto(caja(x, y + alto + 3.0, ancho, 17.0), Align::Min, &artista, letra(13.0, t.cuerpo()));
+        z.opaca(se_ve).texto(caja(x, y, ancho, alto), Align::Min, &titulo, letra(mide, t.texto).de(Peso::Grueso));
+        z.opaca(se_ve_el).texto(caja(x, y + alto + 3.0, ancho, 17.0), Align::Min, &artista, letra(13.0, t.cuerpo()));
 
-        self.onda(p, r, &parte, acento, suena);
+        self.onda(p, r, acento, suena);
     }
 
     fn caratula(&mut self, p: &mut Pinta, z: &Zona, r: Rect, arte: &str) {
@@ -214,7 +206,7 @@ impl Musica {
         ((n("pos") + pasado) / largo).clamp(0.0, 1.0) as f32
     }
 
-    fn onda(&mut self, p: &mut Pinta, r: Rect, parte: &dyn Fn(f32, f32) -> f32, acento: Color32, suena: bool) {
+    fn onda(&mut self, p: &mut Pinta, r: Rect, acento: Color32, suena: bool) {
         let c = p.c;
         let (z, t, ahora) = (c.z, c.t, c.ahora);
         // Entre lo que lleva y lo que dura.
@@ -246,12 +238,12 @@ impl Musica {
             let x01 = (i as f32 + 0.5) / BARRAS as f32;
             let sonado = (cabeza * BARRAS as f32 - i as f32).clamp(0.0, 1.0);
             let color = fria.blend(entre(tibia, caliente, x01 * 1.4).gamma_multiply(sonado));
-            let crece = parte(180.0 + x01 * 420.0, 400.0) * (franja.height() - 2.6);
+            let crece = franja.height() - 2.6;
             let alto = 2.6 + c.espectro.en(i, BARRAS, ahora) * viva * crece;
             let centro = pos2(franja.left() + (i as f32 + 0.5) * cada, franja.center().y);
             // Sin ajustar a píxeles enteros: si no, unas salen más gordas que otras.
             let s = egui::epaint::RectShape::filled(Rect::from_center_size(centro, vec2(2.6, alto)), 1.3, color);
-            z.opaca(parte(140.0 + x01 * 360.0, 260.0)).poner(s.with_round_to_pixels(false));
+            z.poner(s.with_round_to_pixels(false));
         }
         if largo <= 0.0 {
             return;
@@ -260,10 +252,9 @@ impl Musica {
             p.sobre(franja); // la mano
         }
         let l = letra(11.0, t.tenue);
-        let zn = z.opaca(parte(530.0, 300.0));
         let lado = |x: f32| caja(x, franja.top(), 40.0, franja.height());
-        zn.cifras(lado(r.left() + MARGEN), Align::Min, &duracion(va as f64 * largo), l);
-        zn.cifras(lado(r.right() - MARGEN - 40.0), Align::Max, &duracion(largo), l);
+        z.cifras(lado(r.left() + MARGEN), Align::Min, &duracion(va as f64 * largo), l);
+        z.cifras(lado(r.right() - MARGEN - 40.0), Align::Max, &duracion(largo), l);
     }
 }
 

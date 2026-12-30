@@ -1870,8 +1870,10 @@ impl App {
         if let Some(f) = self.carta.foto() {
             self.fotos.pedir(f, self.tema.ahora(ahora).claro);
         }
-        if let Some(f) = self.tarjetas.foto(&self.barra.datos) {
-            self.fotos.pedir(f, self.tema.ahora(ahora).claro);
+        // La de la tarjeta de la música, ya antes de abrirla: así sale entera de una vez.
+        let arte = self.barra.datos.texto("media", "art");
+        if !arte.is_empty() {
+            self.fotos.pedir(arte, self.tema.ahora(ahora).claro);
         }
         let oye = self.carta.oye() || self.barra.oye() || self.tarjetas.oye(&self.barra.datos);
         let Some((turno, salida)) = self.espectro.oir(oye, ahora) else { return };

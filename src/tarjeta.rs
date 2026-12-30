@@ -77,8 +77,6 @@ pub struct Puesta {
     mide: [f32; 2],
     sale: Paso,
     fuera: bool,
-    /// Cuándo salió: sus partes entran una tras otra.
-    desde: f64,
     cierra: Option<f64>,
     anim: Animar,
     /// Tiene el ratón encima, o algo suyo agarrado.
@@ -197,7 +195,6 @@ impl Tarjetas {
                 bajo: c.bajo,
                 sale,
                 fuera: false,
-                desde: ahora,
                 cierra: None,
                 anim: Animar::default(),
                 sobre: false,
@@ -226,11 +223,6 @@ impl Tarjetas {
         self.con(Cosa::Musica) && d.hay("media") && d.si("media", "playing")
     }
 
-    /// La carátula que se ve en grande.
-    pub fn foto<'a>(&self, d: &'a Datos) -> Option<&'a str> {
-        Some(d.texto("media", "art")).filter(|a| self.con(Cosa::Musica) && !a.is_empty())
-    }
-
     pub fn estado(&self) -> Value {
         let de = |p: &Puesta| json!([format!("{:?}", p.cosa), p.monitor, !p.fuera]);
         self.puestas.iter().map(de).collect()
@@ -249,7 +241,7 @@ impl Tarjetas {
         let r = caja(FUERA, SOBRE, ancho - 2.0 * FUERA, alto - SOBRE - FUERA);
         let agarra = match cosa {
             Cosa::Musica => {
-                self.musica.pintar(&mut pinta, r, (c.ahora - p.desde) as f32 * 1000.0);
+                self.musica.pintar(&mut pinta, r);
                 self.musica.agarra()
             }
             Cosa::Trabajos => {

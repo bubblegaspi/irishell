@@ -45,7 +45,6 @@ impl Mandos {
         &mut self,
         p: &mut Pinta,
         fin: Pos2,
-        parte: &dyn Fn(f32, f32) -> f32,
         (acento, acento_encima, en_acento): (Color32, Color32, Color32),
         suena: bool,
     ) -> f32 {
@@ -90,8 +89,7 @@ impl Mandos {
             // Sale y vuelve.
             let empuje = (va * std::f32::consts::PI).sin();
 
-            let entra = parte(330.0 + 40.0 * i as f32, 340.0);
-            let z = z.opaca(entra * if puede { 1.0 } else { 0.3 }).movida(vec2(0.0, (1.0 - entra) * 12.0));
+            let z = z.opaca(if puede { 1.0 } else { 0.3 });
             let z = z.escalada(b.center(), e);
             if cual == Cual::Seguir {
                 // Redondo parado, y un cuadrado muy redondeado mientras suena.
