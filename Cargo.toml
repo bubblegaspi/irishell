@@ -1,0 +1,35 @@
+[package]
+name = "irishell"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "La shell del escritorio para Hyprland, en Rust: menú de energía, avisos y barra"
+
+[dependencies]
+calloop = "0.14"
+egui = { version = "0.38", default-features = false }
+egui_glow = { version = "0.38", default-features = false }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+emojis = "0.9"
+# egui solo: sin esto, los emojis salen en blanco y negro o no salen.
+epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
+khronos-egl = { version = "6", features = ["static"] }
+libc = "0.2"
+memmap2 = "0.9"
+resvg = { version = "0.51", default-features = false }
+serde_json = { version = "1", features = ["preserve_order"] }
+smithay-client-toolkit = { version = "0.21", features = ["system"] }
+wayland-client = "0.31"
+wayland-egl = "0.32"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-hyprland = { version = "1.2", features = ["client"] }
+zbus = { version = "6", default-features = false, features = ["default-rt", "service"] }
+futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
+
+[profile.release]
+strip = true
+incremental = true
+
+# El menú se dibuja igual de rápido en las compilaciones de prueba.
+[profile.dev.package."*"]
+opt-level = 3
