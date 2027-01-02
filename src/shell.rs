@@ -87,6 +87,10 @@ use wayland_protocols_hyprland::toplevel_export::v1::client::{
 /// Lo que se espera a que Quickshell vuelva (o llegue, al empezar) antes de vigilar lo que vigila él.
 const RELEVO: f64 = 2.5;
 
+/// Lo más grande que puede ser una textura. La de las letras es así de ancha y crece por filas: con lo que admite una
+/// NVIDIA (32768) se quedaba en 16384, y cada vez que crecía eran megas y megas.
+const LADO_DE_TEXTURA: usize = 4096;
+
 #[derive(Clone, Copy, PartialEq, Hash, Debug)]
 enum Papel {
     /// Lo que oscurece la pantalla debajo del menú de energía.
@@ -2166,7 +2170,7 @@ impl App {
                 viewport_id: id,
                 screen_rect: Some(todo),
                 time: Some(ahora),
-                max_texture_side: Some(self.gl.lado_mayor()),
+                max_texture_side: Some(self.gl.lado_mayor().min(LADO_DE_TEXTURA)),
                 focused: true,
                 ..Default::default()
             };
