@@ -36,7 +36,7 @@ const DICHO: f64 = 2.6;
 /// Al empezar no se cuenta como cambio lo que solo se está leyendo.
 const CALLADA: f64 = 2.5;
 /// Lo que se espera a Quickshell antes de poner la barra sin él, y antes de olvidar lo que dijo si se va.
-const SIN_EL: f64 = 1.2;
+const SIN_EL: f64 = 0.2;
 const OLVIDO: f64 = 4.0;
 
 /// Cada cosa que se puede pulsar o señalar.
